@@ -1,78 +1,176 @@
 <!DOCTYPE html>
-<html lang="he" dir="rtl">
+<html lang="en" dir="ltr">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Pet Trade Calculator</title>
 <style>
-:root{--bg:#0e121e;--panel:#171d2e;--card:#202842;--card2:#2c3652;--text:#ecf1ff;--muted:#97a3c5;--accent:#56e0cc;--gold:#ffcd5c;--red:#ff697d;--green:#50dc8c;--line:#41507a}
+:root{
+  --bg:#0b1020;--panel:#151e33;--card:#1d2942;--card2:#273554;
+  --text:#eff4ff;--muted:#9aabc9;--accent:#5eead4;--accent2:#7c9cff;
+  --gold:#ffd166;--red:#ff7a90;--green:#5ee6a0;--line:#334260;
+}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--text);font-family:Arial,sans-serif;padding:16px}
-h1{margin:0 0 4px;font-size:22px}
-.sub{color:var(--muted);font-size:12px;margin-bottom:14px}
-.tabs{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap}
-.btn{background:var(--card2);color:var(--text);border:1px solid var(--line);padding:8px 14px;border-radius:8px;cursor:pointer;font-weight:bold;font-size:13px}
-.btn.on,.btn.acc{background:var(--accent);color:#06121a;border-color:var(--accent)}
-.btn:disabled{opacity:.5;cursor:default}
-.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:14px}
-.row{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end}
-label{font-size:11px;color:var(--muted);display:flex;flex-direction:column;gap:4px;font-weight:bold}
-input,select{background:var(--card2);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:7px;font-size:13px;min-width:0}
+body{
+  margin:0;min-height:100vh;padding:22px 16px 40px;color:var(--text);
+  font-family:"Segoe UI",system-ui,-apple-system,Arial,sans-serif;
+  background:radial-gradient(circle at 12% 0%,#1c2b4d 0,transparent 42%),
+             radial-gradient(circle at 88% 8%,#182450 0,transparent 38%),var(--bg);
+}
+.app{max-width:1180px;margin:0 auto}
+
+/* ---------- header ---------- */
+.hero{display:flex;gap:15px;align-items:center;margin-bottom:22px}
+.hero-icon{
+  width:54px;height:54px;flex:none;display:grid;place-items:center;font-size:27px;
+  border-radius:17px;background:linear-gradient(135deg,var(--accent),var(--accent2));
+  box-shadow:0 10px 28px rgba(94,234,212,.22);
+}
+h1{
+  margin:0;font-size:27px;letter-spacing:.3px;
+  background:linear-gradient(90deg,#ffffff,var(--accent));
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+}
+.sub{margin:5px 0 0;color:var(--muted);font-size:12px;line-height:1.55;max-width:760px}
+
+/* ---------- panels & controls ---------- */
+.panel{
+  background:linear-gradient(180deg,rgba(255,255,255,.035),rgba(255,255,255,0)),var(--panel);
+  border:1px solid var(--line);border-radius:18px;padding:18px;margin-bottom:16px;
+  box-shadow:0 14px 34px rgba(0,0,0,.25);
+}
+.row{display:flex;gap:14px;flex-wrap:wrap;align-items:flex-end}
+label{font-size:11px;color:var(--muted);font-weight:700;display:flex;flex-direction:column;gap:6px}
+input,select{
+  background:var(--card2);color:var(--text);border:1px solid var(--line);
+  border-radius:9px;padding:8px 10px;font-size:13px;min-width:0;outline:none;
+}
+input:focus,select:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(94,234,212,.14)}
 .num{width:110px}
-.status{font-size:12px;color:var(--muted);margin-top:8px}
-.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.btn{
+  background:var(--card2);color:var(--text);border:1px solid var(--line);
+  padding:9px 16px;border-radius:10px;cursor:pointer;font-weight:700;font-size:12px;
+  transition:transform .16s,border-color .16s,background .16s;
+}
+.btn:hover{transform:translateY(-1px);border-color:var(--accent)}
+.btn.on,.btn.acc{
+  background:linear-gradient(135deg,var(--accent),#43cdb8);
+  color:#062028;border-color:transparent;box-shadow:0 8px 20px rgba(94,234,212,.18);
+}
+.btn:disabled{opacity:.45;cursor:not-allowed;transform:none}
+.btn.mini{padding:6px 11px;font-size:11px}
+.status{font-size:12px;color:var(--muted);margin-top:12px;line-height:1.5}
+
+.tabs{display:flex;gap:9px;margin:4px 0 16px;flex-wrap:wrap}
+
+/* ---------- trade layout ---------- */
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
 @media(max-width:900px){.grid{grid-template-columns:1fr}}
-.side h3{margin:0 0 8px;font-size:14px;color:var(--accent)}
-.slot{display:grid;grid-template-columns:1.6fr .7fr .6fr 1.1fr 1fr .9fr;gap:6px;align-items:center;background:var(--card);padding:7px;border-radius:10px;margin-bottom:6px;border:1px solid transparent;cursor:pointer}
-.slot.sel{border-color:var(--accent)}
-.slot select,.slot input{width:100%;padding:6px;font-size:12px}
-.tok{font-size:12px;color:var(--gold);font-weight:bold;text-align:center}
-.summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-top:14px}
-.box{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px}
-.box .k{font-size:11px;color:var(--muted)}
-.box .v{font-size:20px;font-weight:bold;margin-top:4px}
+.side-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
+.side h3{
+  margin:0;font-size:14px;letter-spacing:.4px;text-transform:uppercase;
+  color:var(--accent);display:flex;align-items:center;gap:8px;
+}
+.side h3::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--accent);box-shadow:0 0 10px var(--accent)}
+
+.slot{
+  display:grid;grid-template-columns:1.6fr .7fr .6fr 1.05fr .95fr .85fr 26px;
+  gap:6px;align-items:center;padding:8px;margin-bottom:7px;border-radius:12px;
+  background:linear-gradient(180deg,var(--card),#1a243b);
+  border:1px solid transparent;cursor:pointer;transition:border-color .16s,box-shadow .16s,transform .16s;
+}
+.slot:hover{border-color:#4a5c88;transform:translateY(-1px)}
+.slot.sel{
+  border-color:var(--accent);
+  box-shadow:0 0 0 1px rgba(94,234,212,.25),0 8px 20px rgba(0,0,0,.28);
+}
+.slot select,.slot input{width:100%;padding:7px;font-size:12px}
+.tok{font-size:12px;color:var(--gold);font-weight:800;text-align:center;white-space:nowrap}
+.rm{
+  width:24px;height:24px;line-height:1;padding:0;border-radius:50%;
+  background:transparent;color:var(--muted);border:1px solid var(--line);cursor:pointer;font-size:16px;
+}
+.rm:hover:not(:disabled){background:var(--red);color:#2a0c14;border-color:var(--red)}
+.rm:disabled{opacity:.25;cursor:default}
+@media(max-width:700px){.slot{grid-template-columns:1fr 1fr}}
+
+/* ---------- summary ---------- */
+.summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-top:18px}
+.box{
+  position:relative;overflow:hidden;background:var(--card);border:1px solid var(--line);
+  border-radius:14px;padding:14px;
+}
+.box::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;
+  background:linear-gradient(90deg,var(--accent),var(--accent2))}
+.box .k{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px}
+.box .v{font-size:22px;font-weight:800;margin-top:6px}
 .good{color:var(--green)}.bad{color:var(--red)}
-.hd{font-size:12px;color:var(--muted);margin-bottom:8px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:8px}
+
+/* ---------- ability stats ---------- */
+.stats{margin-top:18px}
+.hd{font-size:12px;color:var(--muted);margin:0 0 10px;line-height:1.6}
+.card{
+  background:var(--card);border:1px solid var(--line);border-radius:12px;
+  padding:12px 14px;margin-bottom:9px;transition:border-color .16s,transform .16s;
+}
+.card:hover{border-color:#4a5c88;transform:translateX(2px)}
 .card.mut{border-color:var(--gold)}
-.ct{font-weight:bold;color:var(--accent);font-size:13px;margin-bottom:4px}
+.ct{font-weight:800;color:var(--accent);font-size:13px;margin-bottom:5px}
 .card.mut .ct{color:var(--gold)}
-.desc{font-size:12px;line-height:1.6}
-.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
-.chip{background:var(--card2);color:var(--muted);font-size:11px;padding:4px 8px;border-radius:6px}
+.desc{font-size:12px;line-height:1.7;color:#dbe5fa}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.chip{background:var(--card2);color:var(--muted);font-size:11px;padding:4px 9px;border-radius:7px}
 .hidden{display:none}
+::-webkit-scrollbar{width:9px}
+::-webkit-scrollbar-thumb{background:#33436a;border-radius:9px}
 </style>
 </head>
 <body>
-<h1>מחשבון טרייד</h1>
-<div class="sub">מחיר טוקן = המחיר הנמוך ביותר ב-API ב-7 הימים האחרונים (לפי מוטציה, ואם אין התאמה - לפי שם החיה בלבד)</div>
+<div class="app">
 
-<div class="panel">
-  <div class="row">
-    <button class="btn acc" id="scanBtn">סרוק 7 ימים</button>
-    <label>גיל יעד<input type="number" class="num" id="targetAge" value="100" min="1"></label>
-  </div>
-  <div class="status" id="scanStatus">טוען נתונים...</div>
-</div>
+  <header class="hero">
+    <div class="hero-icon">🐾</div>
+    <div>
+      <h1>Pet Trade Calculator</h1>
+      <p class="sub">Token price = the lowest price in the last 7 days by mutation, falling back to the pet name only when there is no mutation match (marked with *).</p>
+    </div>
+  </header>
 
-<div class="tabs">
-  <button class="btn on" data-tab="trade">טרייד 12 מול 12</button>
-  <button class="btn" data-tab="solo">חיה בודדת</button>
-</div>
+  <section class="panel">
+    <div class="row">
+      <button class="btn acc" id="scanBtn">⟳ Scan 7 Days</button>
+      <label>Target Age<input type="number" class="num" id="targetAge" value="100" min="1"></label>
+    </div>
+    <div class="status" id="scanStatus">Loading data…</div>
+  </section>
 
-<div id="tradeView" class="panel">
-  <div class="grid">
-    <div class="side"><h3>הצד שלי</h3><div id="sideA"></div></div>
-    <div class="side"><h3>הצד שלו</h3><div id="sideB"></div></div>
-  </div>
-  <div class="summary" id="summary"></div>
-  <div id="statsTrade" style="margin-top:14px"></div>
-</div>
+  <nav class="tabs">
+    <button class="btn on" data-tab="trade">Trade · A vs B</button>
+    <button class="btn" data-tab="solo">Single Pet</button>
+  </nav>
 
-<div id="soloView" class="panel hidden">
-  <div id="soloSlot"></div>
-  <div class="summary" id="soloSummary"></div>
-  <div id="statsSolo" style="margin-top:14px"></div>
+  <section id="tradeView" class="panel">
+    <div class="grid">
+      <div class="side">
+        <div class="side-head"><h3>Your Pets</h3><button class="btn mini" data-add="A">+ Add Pet</button></div>
+        <div id="sideA"></div>
+      </div>
+      <div class="side">
+        <div class="side-head"><h3>Their Pets</h3><button class="btn mini" data-add="B">+ Add Pet</button></div>
+        <div id="sideB"></div>
+      </div>
+    </div>
+    <div class="summary" id="summary"></div>
+    <div class="stats" id="statsTrade"></div>
+  </section>
+
+  <section id="soloView" class="panel hidden">
+    <div class="side-head"><h3>Single Pet</h3></div>
+    <div id="soloSlot"></div>
+    <div class="summary" id="soloSummary"></div>
+    <div class="stats" id="statsSolo"></div>
+  </section>
+
 </div>
 
 <script>
@@ -91,11 +189,11 @@ const TOYS = {"None":0,"Small Toy":.10,"Medium Toy":.20,"Large Toy":.30};
 const TOY_NAMES = Object.keys(TOYS);
 const MUTATIONS = ["None","Alienated","Aromatic","Ascended","Aurora","Blossoming","Bountiful","ChristmasRally","Corrupted","Crocodile","Dreadbound","Ember","Everchanted","Everfallen","Everhaunted","Exalted","Forger","Fried","Frozen","GiantBean","GiantGolem","Gigantic","Giraffe","Glimmering","Golden","Haunted","HieroVenom","HyperHunger","Inferno","Inverted","Iridescent","IronSkin","JollyDecorator","JUMBO","Lion","Luminous","Lunarbound","Mega","MerryNursery","Nightmare","Nocturnal","Nutty","Oxpecker","Peppermint","Radiant","Rainbow","Rhino","RoyalJelly","Shiny","Shocked","Silver","Soulflame","Spectral","SpiritSparkle","Starry","Tethered","Threshing","Tiny","Tranquil","Transcendent","UFO","Venom","Windy"];
 
-let PETS = {};      // נטען מ-data/pets.json
-let PASSIVES = {};  // נטען מ-data/passives.json
+let PETS = {};      // loaded from data/pets.json
+let PASSIVES = {};  // loaded from data/passives.json
 let units = [];
 let priceIndex = new Map();
-const SIDES = {A: Array.from({length:12}, blank), B: Array.from({length:12}, blank)};
+const SIDES = {A: [blank()], B: [blank()]};
 const SOLO = [blank()];
 let SEL = "A:0";
 
@@ -184,23 +282,45 @@ function optionsHTML(list, selected){
   return list.map(n => `<option ${n === selected ? "selected" : ""}>${n}</option>`).join("");
 }
 
-function rowHTML(key, s, names){
+function rowHTML(key, s, names, removable){
   return `<div class="slot" data-k="${key}">
-    <select data-f="name"><option value="">— בחר חיה —</option>${optionsHTML(names, s.name)}</select>
-    <input type="number" step="0.01" min="0" data-f="kg" value="${s.kg}">
-    <input type="number" min="1" data-f="age" value="${s.age}">
-    <select data-f="mut">${optionsHTML(MUTATIONS, s.mut)}</select>
-    <select data-f="toy">${optionsHTML(TOY_NAMES, s.toy)}</select>
-    <div class="tok" id="t-${key.replace(":", "-")}"></div>
+    <select data-f="name" title="Pet"><option value="">— Select pet —</option>${optionsHTML(names, s.name)}</select>
+    <input type="number" step="0.01" min="0" data-f="kg" value="${s.kg}" title="Weight (kg)" placeholder="KG">
+    <input type="number" min="1" data-f="age" value="${s.age}" title="Age" placeholder="Age">
+    <select data-f="mut" title="Mutation">${optionsHTML(MUTATIONS, s.mut)}</select>
+    <select data-f="toy" title="Toy">${optionsHTML(TOY_NAMES, s.toy)}</select>
+    <div class="tok" id="t-${key.replace(":", "-")}">🪙</div>
+    <button class="rm" data-rm="${key}" title="Remove pet" ${removable ? "" : "disabled"}>×</button>
   </div>`;
 }
 
 function renderSides(){
   const names = allPetNames();
-  $("sideA").innerHTML = SIDES.A.map((s, i) => rowHTML("A:"+i, s, names)).join("");
-  $("sideB").innerHTML = SIDES.B.map((s, i) => rowHTML("B:"+i, s, names)).join("");
-  $("soloSlot").innerHTML = rowHTML("S:0", SOLO[0], names);
+  $("sideA").innerHTML = SIDES.A.map((s, i) => rowHTML("A:"+i, s, names, SIDES.A.length > 1)).join("");
+  $("sideB").innerHTML = SIDES.B.map((s, i) => rowHTML("B:"+i, s, names, SIDES.B.length > 1)).join("");
+  $("soloSlot").innerHTML = rowHTML("S:0", SOLO[0], names, false);
   markSelected();
+}
+
+function addSlot(side){
+  SIDES[side].push(blank());
+  SEL = side + ":" + (SIDES[side].length - 1);
+  renderSides();
+  refresh();
+}
+
+function removeSlot(side, i){
+  if(SIDES[side].length <= 1) return;
+  const [selSide, selIdxRaw] = SEL.split(":");
+  SIDES[side].splice(i, 1);
+  if(selSide === side){
+    let n = +selIdxRaw;
+    if(n === i) n = Math.max(0, i - 1);
+    else if(n > i) n--;
+    SEL = side + ":" + n;
+  }
+  renderSides();
+  refresh();
 }
 
 function slotOf(key){
@@ -222,15 +342,15 @@ function renderStats(){
   const target = $(isSolo ? "statsSolo" : "statsTrade");
   $(isSolo ? "statsTrade" : "statsSolo").innerHTML = "";
   const s = slotOf(SEL);
-  if(!s.name){
-    target.innerHTML = `<div class="hd">בחרו חיה כדי לראות ABILITY STATS</div>`;
+  if(!s || !s.name){
+    target.innerHTML = `<div class="hd">Select a pet to see its ability stats.</div>`;
     return;
   }
   const t = tokenOf(s);
   const r = calcAbilities(s);
-  const priceTxt = t ? `${t.price}${t.fallback ? " (ללא התאמת מוטציה)" : ""}` : "אין נתון ב-7 הימים";
-  target.innerHTML = `<div class="hd">${s.name} | גיל ${s.age} → ${targetAge()} | אפקטיבי: ${r ? fmt(r.eff, "Weight") : "-"} KG | בוסט: +${r ? Math.round(r.boost*100) : 0}% | מחיר טוקן: ${priceTxt}</div>
-    ${r && r.list.length ? r.list.map(cardHTML).join("") : `<div class="hd">אין יכולות מוגדרות לחיה זו</div>`}`;
+  const priceTxt = t ? `${t.price}${t.fallback ? " (no mutation match)" : ""}` : "no 7-day price data";
+  target.innerHTML = `<div class="hd">${s.name} · Age ${s.age} → ${targetAge()} · Effective: ${r ? fmt(r.eff, "Weight") : "-"} kg · Boost: +${r ? Math.round(r.boost*100) : 0}% · Token price: ${priceTxt}</div>
+    ${r && r.list.length ? r.list.map(cardHTML).join("") : `<div class="hd">No abilities defined for this pet.</div>`}`;
 }
 
 function setTok(id, s){
@@ -247,12 +367,12 @@ function refresh(){
   const sum = arr => arr.reduce((a, s) => a + (tokenOf(s)?.price || 0), 0);
   const tA = sum(SIDES.A), tB = sum(SIDES.B), diff = tA - tB;
   $("summary").innerHTML = `
-    <div class="box"><div class="k">טוקנים צד שלי</div><div class="v">${tA}</div></div>
-    <div class="box"><div class="k">טוקנים צד שלו</div><div class="v">${tB}</div></div>
-    <div class="box"><div class="k">הפרש (שלי − שלו)</div><div class="v ${diff > 0 ? "good" : diff < 0 ? "bad" : ""}">${diff > 0 ? "+" : ""}${diff}</div></div>`;
+    <div class="box"><div class="k">Your tokens</div><div class="v">${tA}</div></div>
+    <div class="box"><div class="k">Their tokens</div><div class="v">${tB}</div></div>
+    <div class="box"><div class="k">Difference (You − Them)</div><div class="v ${diff > 0 ? "good" : diff < 0 ? "bad" : ""}">${diff > 0 ? "+" : ""}${diff}</div></div>`;
 
   const ts = tokenOf(SOLO[0]);
-  $("soloSummary").innerHTML = `<div class="box"><div class="k">מחיר טוקן</div><div class="v">${ts ? ts.price : 0}</div></div>`;
+  $("soloSummary").innerHTML = `<div class="box"><div class="k">Token price</div><div class="v">${ts ? ts.price : 0}</div></div>`;
   renderStats();
 }
 
@@ -267,6 +387,14 @@ function parseVal(f, v){
 }
 
 document.addEventListener("click", e => {
+  const rm = e.target.closest("[data-rm]");
+  if(rm){
+    const [side, i] = rm.dataset.rm.split(":");
+    removeSlot(side, +i);
+    return;
+  }
+  const add = e.target.closest("[data-add]");
+  if(add){ addSlot(add.dataset.add); return; }
   const slot = e.target.closest(".slot");
   if(!slot) return;
   SEL = slot.dataset.k;
@@ -338,7 +466,7 @@ async function scan(){
   let start = 0, pages = 0;
   try{
     while(pages < CFG.MAX_PAGES){
-      $("scanStatus").textContent = `סורק עמוד ${pages+1} | נמצאו ${found.length} יחידות`;
+      $("scanStatus").textContent = `Scanning page ${pages+1} · ${found.length} units found`;
       const data = await fetchPage(start);
       if(data.error) throw new Error(data.msg || "API error");
       const rows = data.data || [];
@@ -361,11 +489,11 @@ async function scan(){
     }
     units = found;
     buildIndex();
-    $("scanStatus").textContent = `הסריקה הסתיימה: ${pages} עמודים, ${units.length} יחידות מ-${CFG.DAYS} ימים אחרונים`;
+    $("scanStatus").textContent = `Scan complete: ${pages} pages, ${units.length} units from the last ${CFG.DAYS} days`;
     renderSides();
     refresh();
   }catch(err){
-    $("scanStatus").textContent = "שגיאה: " + err.message + " (בדקו את ה-Worker וה-Cookie)";
+    $("scanStatus").textContent = `Error: ${err.message} (check the Worker URL and Cookie)`;
   }finally{
     btn.disabled = false;
   }
@@ -379,13 +507,13 @@ async function loadData(){
   ]);
   PETS = pets;
   PASSIVES = passives;
-  $("scanStatus").textContent = `נטענו ${Object.keys(PETS).length} חיות. טרם נסרק`;
+  $("scanStatus").textContent = `Loaded ${Object.keys(PETS).length} pets. Ready to scan.`;
   renderSides();
   refresh();
 }
 
 loadData().catch(err => {
-  $("scanStatus").textContent = "שגיאה בטעינת הנתונים: " + err.message + " (הריצו את build_data.py והעלו את תיקיית data)";
+  $("scanStatus").textContent = `Failed to load data: ${err.message} (run build_data.py and upload the data folder)`;
   renderSides();
   refresh();
 });

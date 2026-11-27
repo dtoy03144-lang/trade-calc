@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pet Trade Calculator</title>
+<style>
+:root{--bg:#0e121e;--panel:#171d2e;--card:#202842;--card2:#2c3652;--text:#ecf1ff;--muted:#97a3c5;--accent:#56e0cc;--gold:#ffcd5c;--red:#ff697d;--green:#50dc8c;--line:#41507a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:Arial,sans-serif;padding:16px}
+h1{margin:0 0 4px;font-size:22px}
+.sub{color:var(--muted);font-size:12px;margin-bottom:14px}
+.tabs{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap}
+.btn{background:var(--card2);color:var(--text);border:1px solid var(--line);padding:8px 14px;border-radius:8px;cursor:pointer;font-weight:bold;font-size:13px}
+.btn.on,.btn.acc{background:var(--accent);color:#06121a;border-color:var(--accent)}
+.btn:disabled{opacity:.5;cursor:default}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:14px}
+.row{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end}
+label{font-size:11px;color:var(--muted);display:flex;flex-direction:column;gap:4px;font-weight:bold}
+input,select{background:var(--card2);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:7px;font-size:13px;min-width:0}
+.num{width:110px}
+.status{font-size:12px;color:var(--muted);margin-top:8px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media(max-width:900px){.grid{grid-template-columns:1fr}}
+.side h3{margin:0 0 8px;font-size:14px;color:var(--accent)}
+.slot{display:grid;grid-template-columns:1.6fr .7fr .6fr 1.1fr 1fr .9fr;gap:6px;align-items:center;background:var(--card);padding:7px;border-radius:10px;margin-bottom:6px;border:1px solid transparent;cursor:pointer}
+.slot.sel{border-color:var(--accent)}
+.slot select,.slot input{width:100%;padding:6px;font-size:12px}
+.tok{font-size:12px;color:var(--gold);font-weight:bold;text-align:center}
+.summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-top:14px}
+.box{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px}
+.box .k{font-size:11px;color:var(--muted)}
+.box .v{font-size:20px;font-weight:bold;margin-top:4px}
+.good{color:var(--green)}.bad{color:var(--red)}
+.hd{font-size:12px;color:var(--muted);margin-bottom:8px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:8px}
+.card.mut{border-color:var(--gold)}
+.ct{font-weight:bold;color:var(--accent);font-size:13px;margin-bottom:4px}
+.card.mut .ct{color:var(--gold)}
+.desc{font-size:12px;line-height:1.6}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.chip{background:var(--card2);color:var(--muted);font-size:11px;padding:4px 8px;border-radius:6px}
+.hidden{display:none}
+</style>
+</head>
+<body>
+<h1>מחשבון טרייד</h1>
+<div class="sub">מחיר טוקן = המחיר הנמוך ביותר ב-API ב-7 הימים האחרונים (לפי מוטציה, ואם אין התאמה - לפי שם החיה בלבד)</div>
+
+<div class="panel">
+  <div class="row">
+    <button class="btn acc" id="scanBtn">סרוק 7 ימים</button>
+    <label>גיל יעד<input type="number" class="num" id="targetAge" value="100" min="1"></label>
+  </div>
+  <div class="status" id="scanStatus">טוען נתונים...</div>
+</div>
+
+<div class="tabs">
+  <button class="btn on" data-tab="trade">טרייד 12 מול 12</button>
+  <button class="btn" data-tab="solo">חיה בודדת</button>
+</div>
+
+<div id="tradeView" class="panel">
+  <div class="grid">
+    <div class="side"><h3>הצד שלי</h3><div id="sideA"></div></div>
+    <div class="side"><h3>הצד שלו</h3><div id="sideB"></div></div>
+  </div>
+  <div class="summary" id="summary"></div>
+  <div id="statsTrade" style="margin-top:14px"></div>
+</div>
+
+<div id="soloView" class="panel hidden">
+  <div id="soloSlot"></div>
+  <div class="summary" id="soloSummary"></div>
+  <div id="statsSolo" style="margin-top:14px"></div>
+</div>
+
+<script>
+const CFG = {
+  PROXY_URL: "https://sparkling-bonus-cb7b.dtoy03144.workers.dev",
+  API_URL: "https://exotichub.app/gettradeunitlist",
+  PAGE: 25,
+  DAYS: 7,
+  MAX_PAGES: 500,
+  DELAY: 150,
+  USERID: "2366"
+};
+
+const BOOSTS = {Oxpecker:.01,Giraffe:.03,Silver:.05,Forger:.07,Spectral:.08,Golden:.10,Rainbow:.20,"Giant Golem":.20,Haunted:.22,Nightmare:.22,Blossoming:.23,Exalted:.25,Inferno:.25,"Royal Jelly":.25,Alienated:.30,Everchanted:.30,UFO:.30,Venom:.30,Ember:.32,Everhaunted:.33,Transcendent:.35};
+const TOYS = {"None":0,"Small Toy":.10,"Medium Toy":.20,"Large Toy":.30};
+const TOY_NAMES = Object.keys(TOYS);
+const MUTATIONS = ["None","Alienated","Aromatic","Ascended","Aurora","Blossoming","Bountiful","ChristmasRally","Corrupted","Crocodile","Dreadbound","Ember","Everchanted","Everfallen","Everhaunted","Exalted","Forger","Fried","Frozen","GiantBean","GiantGolem","Gigantic","Giraffe","Glimmering","Golden","Haunted","HieroVenom","HyperHunger","Inferno","Inverted","Iridescent","IronSkin","JollyDecorator","JUMBO","Lion","Luminous","Lunarbound","Mega","MerryNursery","Nightmare","Nocturnal","Nutty","Oxpecker","Peppermint","Radiant","Rainbow","Rhino","RoyalJelly","Shiny","Shocked","Silver","Soulflame","Spectral","SpiritSparkle","Starry","Tethered","Threshing","Tiny","Tranquil","Transcendent","UFO","Venom","Windy"];
+
+let PETS = {};      // נטען מ-data/pets.json
+let PASSIVES = {};  // נטען מ-data/passives.json
+let units = [];
+let priceIndex = new Map();
+const SIDES = {A: Array.from({length:12}, blank), B: Array.from({length:12}, blank)};
+const SOLO = [blank()];
+let SEL = "A:0";
+
+function blank(){ return {name:"", kg:1, age:1, mut:"None", toy:"None"}; }
+const $ = id => document.getElementById(id);
+const clamp = (v, lo, hi) => Math.min(hi ?? Infinity, Math.max(lo ?? -Infinity, v));
+const effW = kg => kg <= 100 ? kg : kg <= 120 ? 100 + (kg-100)*.25 : 105 + (kg-120)*.1;
+const wAtAge = (w, a1, a2) => w / (a1 + 10) * (a2 + 10);
+const targetAge = () => clamp(Math.floor(parseFloat($("targetAge").value) || 100), 1, 500);
+
+function parseTime(s){
+  const m = String(s||"").match(/(\d+)-(\d+)-(\d+) (\d+):(\d+):(\d+)/);
+  if(!m) return 0;
+  return Date.UTC(+m[1], +m[2]-1, +m[3], +m[4], +m[5], +m[6]);
+}
+
+function fmt(v, f){
+  if(f === "ColonTime"){ const t = Math.max(0, Math.round(v)); return Math.floor(t/60) + ":" + String(t%60).padStart(2,"0"); }
+  if(f === "Percentage") return +(v*100).toFixed(2) + "";
+  if(f === "NoPrecision") return Math.abs(v) >= 1 ? Math.round(v) + "" : +v.toFixed(4) + "";
+  if(f === "Weight") return +v.toFixed(2) + "";
+  return +v.toFixed(4) + "";
+}
+
+function valueOf(def, w, boost, isCd){
+  const base = def.Base || 0, scale = def.Scale || 0;
+  let v = base + scale * w;
+  if(scale && boost) v = isCd ? v - base*boost : v + base*boost;
+  return clamp(v, def.Min, def.Max);
+}
+
+function evalPassive(p, w, boost){
+  const vals = {}, txt = {}, fm = {};
+  for(const [k, d] of Object.entries(p.States || {})){
+    const v = valueOf(d, w, boost, /Cooldown/.test(k));
+    vals[k] = v;
+    txt[k] = fmt(v, d.Formatter);
+    fm[k] = d.Formatter;
+  }
+  const desc = (p.Description || "").replace(/<(\w+)>/g, (m, k) => (k in txt ? txt[k] : "?"));
+  return {desc, vals, fm};
+}
+
+function calcAbilities(s){
+  const pet = PETS[s.name];
+  if(!pet) return null;
+  const eff = effW(wAtAge(s.kg, s.age, targetAge()));
+  const boost = (BOOSTS[s.mut] || 0) + (TOYS[s.toy] || 0);
+  const list = [];
+  for(const pn of pet.passives || []){
+    const p = PASSIVES[pn];
+    if(p) list.push({name: pn, mut: false, ...evalPassive(p, eff, boost)});
+  }
+  const mutKey = s.mut + " Pet Mutation";
+  if(s.mut !== "None" && PASSIVES[mutKey]){
+    list.push({name: mutKey, mut: true, ...evalPassive(PASSIVES[mutKey], eff, 0)});
+  }
+  return {eff, boost, list};
+}
+
+function buildIndex(){
+  priceIndex = new Map();
+  for(const u of units){
+    const k1 = u.name + "|" + u.mutation, k2 = u.name + "|*";
+    if(!priceIndex.has(k1) || u.price < priceIndex.get(k1)) priceIndex.set(k1, u.price);
+    if(!priceIndex.has(k2) || u.price < priceIndex.get(k2)) priceIndex.set(k2, u.price);
+  }
+}
+
+function tokenOf(s){
+  if(!s.name) return null;
+  const exact = priceIndex.get(s.name + "|" + s.mut);
+  if(exact !== undefined) return {price: exact, fallback: false};
+  const any = priceIndex.get(s.name + "|*");
+  if(any !== undefined) return {price: any, fallback: true};
+  return null;
+}
+
+function allPetNames(){
+  const set = new Set(Object.keys(PETS));
+  for(const u of units) set.add(u.name);
+  return [...set].sort();
+}
+
+function optionsHTML(list, selected){
+  return list.map(n => `<option ${n === selected ? "selected" : ""}>${n}</option>`).join("");
+}
+
+function rowHTML(key, s, names){
+  return `<div class="slot" data-k="${key}">
+    <select data-f="name"><option value="">— בחר חיה —</option>${optionsHTML(names, s.name)}</select>
+    <input type="number" step="0.01" min="0" data-f="kg" value="${s.kg}">
+    <input type="number" min="1" data-f="age" value="${s.age}">
+    <select data-f="mut">${optionsHTML(MUTATIONS, s.mut)}</select>
+    <select data-f="toy">${optionsHTML(TOY_NAMES, s.toy)}</select>
+    <div class="tok" id="t-${key.replace(":", "-")}"></div>
+  </div>`;
+}
+
+function renderSides(){
+  const names = allPetNames();
+  $("sideA").innerHTML = SIDES.A.map((s, i) => rowHTML("A:"+i, s, names)).join("");
+  $("sideB").innerHTML = SIDES.B.map((s, i) => rowHTML("B:"+i, s, names)).join("");
+  $("soloSlot").innerHTML = rowHTML("S:0", SOLO[0], names);
+  markSelected();
+}
+
+function slotOf(key){
+  const [side, i] = key.split(":");
+  return side === "S" ? SOLO[0] : SIDES[side][+i];
+}
+
+function cardHTML(c){
+  const chips = Object.entries(c.vals).map(([k, v]) => `<span class="chip">${k}: ${fmt(v, c.fm[k])}</span>`).join("");
+  return `<div class="card ${c.mut ? "mut" : ""}">
+    <div class="ct">${c.name}${c.mut ? "  [MUTATION]" : ""}</div>
+    <div class="desc">${c.desc}</div>
+    <div class="chips">${chips}</div>
+  </div>`;
+}
+
+function renderStats(){
+  const isSolo = SEL.startsWith("S");
+  const target = $(isSolo ? "statsSolo" : "statsTrade");
+  $(isSolo ? "statsTrade" : "statsSolo").innerHTML = "";
+  const s = slotOf(SEL);
+  if(!s.name){
+    target.innerHTML = `<div class="hd">בחרו חיה כדי לראות ABILITY STATS</div>`;
+    return;
+  }
+  const t = tokenOf(s);
+  const r = calcAbilities(s);
+  const priceTxt = t ? `${t.price}${t.fallback ? " (ללא התאמת מוטציה)" : ""}` : "אין נתון ב-7 הימים";
+  target.innerHTML = `<div class="hd">${s.name} | גיל ${s.age} → ${targetAge()} | אפקטיבי: ${r ? fmt(r.eff, "Weight") : "-"} KG | בוסט: +${r ? Math.round(r.boost*100) : 0}% | מחיר טוקן: ${priceTxt}</div>
+    ${r && r.list.length ? r.list.map(cardHTML).join("") : `<div class="hd">אין יכולות מוגדרות לחיה זו</div>`}`;
+}
+
+function setTok(id, s){
+  const el = $(id);
+  if(!el) return;
+  const t = tokenOf(s);
+  el.textContent = t ? `🪙 ${t.price}${t.fallback ? "*" : ""}` : "";
+}
+
+function refresh(){
+  for(const side of ["A","B"]) SIDES[side].forEach((s, i) => setTok(`t-${side}-${i}`, s));
+  setTok("t-S-0", SOLO[0]);
+
+  const sum = arr => arr.reduce((a, s) => a + (tokenOf(s)?.price || 0), 0);
+  const tA = sum(SIDES.A), tB = sum(SIDES.B), diff = tA - tB;
+  $("summary").innerHTML = `
+    <div class="box"><div class="k">טוקנים צד שלי</div><div class="v">${tA}</div></div>
+    <div class="box"><div class="k">טוקנים צד שלו</div><div class="v">${tB}</div></div>
+    <div class="box"><div class="k">הפרש (שלי − שלו)</div><div class="v ${diff > 0 ? "good" : diff < 0 ? "bad" : ""}">${diff > 0 ? "+" : ""}${diff}</div></div>`;
+
+  const ts = tokenOf(SOLO[0]);
+  $("soloSummary").innerHTML = `<div class="box"><div class="k">מחיר טוקן</div><div class="v">${ts ? ts.price : 0}</div></div>`;
+  renderStats();
+}
+
+function markSelected(){
+  document.querySelectorAll(".slot").forEach(x => x.classList.toggle("sel", x.dataset.k === SEL));
+}
+
+function parseVal(f, v){
+  if(f === "kg") return parseFloat(String(v).replace(",", ".")) || 0;
+  if(f === "age") return clamp(Math.floor(parseFloat(v) || 1), 1, 500);
+  return v;
+}
+
+document.addEventListener("click", e => {
+  const slot = e.target.closest(".slot");
+  if(!slot) return;
+  SEL = slot.dataset.k;
+  markSelected();
+  renderStats();
+});
+
+function onSlotChange(e){
+  const slot = e.target.closest(".slot");
+  const f = e.target.dataset.f;
+  if(!slot || !f) return;
+  const s = slotOf(slot.dataset.k);
+  s[f] = parseVal(f, e.target.value);
+  refresh();
+}
+document.addEventListener("input", onSlotChange);
+document.addEventListener("change", onSlotChange);
+
+document.querySelectorAll(".tabs .btn").forEach(t => t.addEventListener("click", () => {
+  document.querySelectorAll(".tabs .btn").forEach(x => x.classList.toggle("on", x === t));
+  const solo = t.dataset.tab === "solo";
+  $("tradeView").classList.toggle("hidden", solo);
+  $("soloView").classList.toggle("hidden", !solo);
+  SEL = solo ? "S:0" : "A:0";
+  renderSides();
+  refresh();
+}));
+
+$("targetAge").addEventListener("input", refresh);
+
+function buildBody(start){
+  const p = new URLSearchParams();
+  const cols = ["pet_name","mutation","age","base_weight","current_price","seen_count","last_seen_at","snipe_available"];
+  p.append("draw", "1");
+  cols.forEach((c, i) => {
+    p.append(`columns[${i}][data]`, c);
+    p.append(`columns[${i}][name]`, c);
+    p.append(`columns[${i}][searchable]`, "true");
+    p.append(`columns[${i}][orderable]`, "true");
+    p.append(`columns[${i}][search][value]`, "");
+    p.append(`columns[${i}][search][regex]`, "false");
+  });
+  p.append("order[0][column]", "6");
+  p.append("order[0][dir]", "desc");
+  p.append("start", String(start));
+  p.append("length", String(CFG.PAGE));
+  p.append("search[value]", "");
+  p.append("search[regex]", "false");
+  p.append("userid", CFG.USERID);
+  p.append("trade_search", "");
+  p.append("mutations", "");
+  p.append("favorite_filter", "all");
+  return p;
+}
+
+async function fetchPage(start){
+  const url = CFG.PROXY_URL + "?url=" + encodeURIComponent(CFG.API_URL);
+  const r = await fetch(url, {method: "POST", body: buildBody(start)});
+  if(!r.ok) throw new Error("HTTP " + r.status);
+  return r.json();
+}
+
+async function scan(){
+  const btn = $("scanBtn");
+  btn.disabled = true;
+  const cutoff = Date.now() - CFG.DAYS * 864e5;
+  const found = [];
+  const seen = new Set();
+  let start = 0, pages = 0;
+  try{
+    while(pages < CFG.MAX_PAGES){
+      $("scanStatus").textContent = `סורק עמוד ${pages+1} | נמצאו ${found.length} יחידות`;
+      const data = await fetchPage(start);
+      if(data.error) throw new Error(data.msg || "API error");
+      const rows = data.data || [];
+      let oldest = Infinity;
+      for(const row of rows){
+        const t = parseTime(row.last_seen_at);
+        if(t && t < oldest) oldest = t;
+        if(!t || t < cutoff) continue;
+        if(seen.has(row.id)) continue;
+        seen.add(row.id);
+        const price = Number(row.price_min ?? row.current_price) || 0;
+        if(!price) continue;
+        found.push({name: String(row.pet_name || ""), mutation: row.mutation || "None", price});
+      }
+      pages++;
+      if(rows.length < CFG.PAGE) break;
+      if(oldest !== Infinity && oldest < cutoff) break;
+      start += CFG.PAGE;
+      await new Promise(r => setTimeout(r, CFG.DELAY));
+    }
+    units = found;
+    buildIndex();
+    $("scanStatus").textContent = `הסריקה הסתיימה: ${pages} עמודים, ${units.length} יחידות מ-${CFG.DAYS} ימים אחרונים`;
+    renderSides();
+    refresh();
+  }catch(err){
+    $("scanStatus").textContent = "שגיאה: " + err.message + " (בדקו את ה-Worker וה-Cookie)";
+  }finally{
+    btn.disabled = false;
+  }
+}
+$("scanBtn").addEventListener("click", scan);
+
+async function loadData(){
+  const [pets, passives] = await Promise.all([
+    fetch("data/pets.json").then(r => { if(!r.ok) throw new Error("data/pets.json"); return r.json(); }),
+    fetch("data/passives.json").then(r => { if(!r.ok) throw new Error("data/passives.json"); return r.json(); })
+  ]);
+  PETS = pets;
+  PASSIVES = passives;
+  $("scanStatus").textContent = `נטענו ${Object.keys(PETS).length} חיות. טרם נסרק`;
+  renderSides();
+  refresh();
+}
+
+loadData().catch(err => {
+  $("scanStatus").textContent = "שגיאה בטעינת הנתונים: " + err.message + " (הריצו את build_data.py והעלו את תיקיית data)";
+  renderSides();
+  refresh();
+});
+</script>
+</body>
+</html>

@@ -47,6 +47,7 @@ input,select{
 }
 input:focus,select:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(94,234,212,.14)}
 .num{width:110px}
+.txt{width:230px}
 .btn{
   background:var(--card2);color:var(--text);border:1px solid var(--line);
   padding:9px 16px;border-radius:10px;cursor:pointer;font-weight:700;font-size:12px;
@@ -138,8 +139,10 @@ input:focus,select:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(94
 
   <section class="panel">
     <div class="row">
-      <button class="btn acc" id="scanBtn">⟳ Scan 7 Days</button>
+      <button class="btn acc" id="scanBtn">⟳ Scan</button>
       <label>Target Age<input type="number" class="num" id="targetAge" value="100" min="1"></label>
+      <label>Pet Name (server filter)<input type="text" class="txt" id="petSearch" placeholder="e.g. Peryton — empty = all"></label>
+      <label>Max Pages<input type="number" class="num" id="maxPages" value="500" min="1" max="500"></label>
     </div>
     <div class="status" id="scanStatus">Loading data…</div>
   </section>
@@ -203,6 +206,13 @@ const clamp = (v, lo, hi) => Math.min(hi ?? Infinity, Math.max(lo ?? -Infinity, 
 const effW = kg => kg <= 100 ? kg : kg <= 120 ? 100 + (kg-100)*.25 : 105 + (kg-120)*.1;
 const wAtAge = (w, a1, a2) => w / (a1 + 10) * (a2 + 10);
 const targetAge = () => clamp(Math.floor(parseFloat($("targetAge").value) || 100), 1, 500);
+
+function scanParams(){
+  return {
+    search: ($("petSearch").value || "").trim(),
+    maxPages: clamp(Math.floor(parseInt($("maxPages").value, 10) || CFG.MAX_PAGES), 1, 500)
+  };
+}
 
 function parseTime(s){
   const m = String(s||"").match(/(\d+)-(\d+)-(\d+) (\d+):(\d+):(\d+)/);
@@ -425,7 +435,7 @@ document.querySelectorAll(".tabs .btn").forEach(t => t.addEventListener("click",
 
 $("targetAge").addEventListener("input", refresh);
 
-function buildBody(start){
+function buildBody(start, search){
   const p = new URLSearchParams();
   const cols = ["pet_name","mutation","age","base_weight","current_price","seen_count","last_seen_at","snipe_available"];
   p.append("draw", "1");
@@ -444,15 +454,15 @@ function buildBody(start){
   p.append("search[value]", "");
   p.append("search[regex]", "false");
   p.append("userid", CFG.USERID);
-  p.append("trade_search", "");
+  p.append("trade_search", search || "");
   p.append("mutations", "");
   p.append("favorite_filter", "all");
   return p;
 }
 
-async function fetchPage(start){
+async function fetchPage(start, search){
   const url = CFG.PROXY_URL + "?url=" + encodeURIComponent(CFG.API_URL);
-  const r = await fetch(url, {method: "POST", body: buildBody(start)});
+  const r = await fetch(url, {method: "POST", body: buildBody(start, search)});
   if(!r.ok) throw new Error("HTTP " + r.status);
   return r.json();
 }
@@ -460,16 +470,25 @@ async function fetchPage(start){
 async function scan(){
   const btn = $("scanBtn");
   btn.disabled = true;
+  const cfg = scanParams();
   const cutoff = Date.now() - CFG.DAYS * 864e5;
   const found = [];
   const seen = new Set();
   let start = 0, pages = 0;
   try{
-    while(pages < CFG.MAX_PAGES){
-      $("scanStatus").textContent = `Scanning page ${pages+1} · ${found.length} units found`;
-      const data = await fetchPage(start);
+    while(pages < cfg.maxPages){
+      $("scanStatus").textContent = `Scanning page ${pages+1}/${cfg.maxPages} · ${found.length} units found${cfg.search ? " · pet: " + cfg.search : ""}`;
+      const data = await fetchPage(start, cfg.search);
       if(data.error) throw new Error(data.msg || "API error");
       const rows = data.data || [];
+      if(pages === 0 && (Number(data.recordsFiltered) || 0) === 0){
+        units = [];
+        buildIndex();
+        renderSides();
+        refresh();
+        $("scanStatus").textContent = `No units found${cfg.search ? ' for "' + cfg.search + '"' : ""}`;
+        return;
+      }
       let oldest = Infinity;
       for(const row of rows){
         const t = parseTime(row.last_seen_at);
@@ -484,12 +503,14 @@ async function scan(){
       pages++;
       if(rows.length < CFG.PAGE) break;
       if(oldest !== Infinity && oldest < cutoff) break;
+      const total = Number(data.recordsFiltered || data.recordsTotal) || 0;
+      if(total > 0 && start + rows.length >= total) break;
       start += CFG.PAGE;
       await new Promise(r => setTimeout(r, CFG.DELAY));
     }
     units = found;
     buildIndex();
-    $("scanStatus").textContent = `Scan complete: ${pages} pages, ${units.length} units from the last ${CFG.DAYS} days`;
+    $("scanStatus").textContent = `Scan complete: ${pages}/${cfg.maxPages} pages, ${units.length} units from the last ${CFG.DAYS} days${cfg.search ? ' · pet: ' + cfg.search : ""}`;
     renderSides();
     refresh();
   }catch(err){
